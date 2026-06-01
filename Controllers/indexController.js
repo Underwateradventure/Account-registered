@@ -1,4 +1,5 @@
 module.exports = index = (req, res, next)=> {
-  res.send("Welcome API!");
+  req.session.user = "tom";
+  res.send({msg : "Welcome API!", user : req.session?.user});
   next ;
 }

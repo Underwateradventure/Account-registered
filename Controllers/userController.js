@@ -82,7 +82,7 @@ if(Object.keys(err).length > 0){
 
 
 
-
+// login controller
 module.exports = login = async(req, res) => {
     if(Object.keys(req.body).length < 1){
         res.send("Wrong data")
@@ -100,8 +100,10 @@ module.exports = login = async(req, res) => {
 
                 //4 compare password
                 if(match){
+                    // creating a session variable
+                    req.session.user = aUser;
                     //login success
-                    res.send({msg : "Login successful", user : aUser})
+                    res.send({msg : "Login successful", user : req.session.user})
                 }else{
                     //invalid email/password
                     res.send("Invalid input")
@@ -115,11 +117,16 @@ module.exports = login = async(req, res) => {
         catch(err){
             console.log(err)
         }
-
-
     }
 };
 
+//logout
+module.exports = logout =(req, res)=>{
+    //destroy the session
+    session.destroy(()=>{
+        res.redirect("/")
+    });
+}
 
 
 //let{email, password} = req.body;

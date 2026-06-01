@@ -1,64 +1,107 @@
+const jade = require('jade');
 const createError = require('http-errors');
 const express = require('express');
 const path = require('path');
 const cookieParser = require('cookie-parser');
 const logger = require('morgan');
-let mongoose = require('mongoose');
-const bodyParser = require('body-parser');
-
-//set up default mongoose connection
-let mongoDBURL = 'mongodb://localhost:27017/validate'
-mongoose.connect(mongoDBURL).then(()=>{
-    console.log("Database connected");
-}).catch((err)=>{
-    console.log("error when connecting to database " + err);
-});
-
-
+const mongoose = require('mongoose');
+const session = require('express-session');
+const MongoStore = require('connect-mongo')(session);
 const app = express();
 
-// view engine setup
-// app.set('views', path.join(__dirname, 'views'));
-// app.set('view engine', 'jade');
+// ==============================
+// DATABASE CONNECTION
+// ==============================
 
+
+
+mongoose.connect(mongoDBURL)
+
+  .then(() => console.log(" Connected to database"))
+
+  .catch(err => console.log(" DB Error:", err));
+
+// ==============================
+// MIDDLEWARE
+// ==============================
 
 app.use(logger('dev'));
+
 app.use(express.json());
+
 app.use(express.urlencoded({ extended: false }));
+
 app.use(cookieParser());
-// app.use(express.static(path.join(__dirname, 'public')));
 
+// ==============================
+// SESSION CONFIGURATION
+// ==============================
 
-// parse application/x-www-form-urlencoded
-app.use(bodyParser.urlencoded())
+app.set('trust proxy', 1);
 
-// parse application/json
-app.use(bodyParser.json())
+app.use(cookieParser());
+
+// app.set('trust proxy', 1) // trust first proxy
+
+app.use(session({
+
+  secret: process.env.SESSION || "fallback_secret",
+
+  resave: false,
+  saveUninitialized: true,
+  cookie: {
+    maxAge: 1000 * 60 * 60 * 24 * 7 // 7 days
+  },
+  store: new MongoStore({
+    url: mongoDBURL,
+    collection: 'sessionStore'
+  })
+
+}));
+
+// ==============================
+// ROUTES
+// ==============================
 
 const routes = require('./routes');
 
 app.use('/', routes);
 
-//app.use('/users', usersRouter);
+// ==============================
+// ERROR HANDLING
+// ==============================
+// catch 404
 
- // catch 404 and forward to error handler
-// app.use(function(req, res, next) {
-//    next(createError(404));
-//  });
+app.use(function(req, res, next) {
 
-// // error handler
-// app.use(function(err, req, res, next) {
-//   // set locals, only providing error in development
-//   res.locals.message = err.message;
-//   res.locals.error = req.app.get('env') === 'development' ? err : {};
+  next(createError(404));
 
-//   // render the error page
-//   res.status(err.status || 500);
-//   res.render('error');
-// });
-
-const PORT = process.env.PORT || 5000;
-app.listen(PORT, ()=>{
-  console.log("App is running on port " + PORT)
 });
 
+// error handler
+
+app.use(function(err, req, res, next) {
+
+  console.error(err);
+
+  res.status(err.status || 500).json({
+
+    message: err.message,
+
+    error: req.app.get('env') === 'development' ? err : {}
+
+  });
+
+});
+
+// ==============================
+// SERVER
+// ==============================
+
+const PORT = process.env.PORT || 5000;
+
+app.listen(PORT, () => {
+
+  console.log(` App running on port ${PORT}`);
+
+});
